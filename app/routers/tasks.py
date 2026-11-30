@@ -40,7 +40,6 @@ def list_tasks() -> list[Task]:
 def get_task(task_id: TaskId) -> Task:
     return _get_or_404(task_id)
 
-# TODO 1: PATCH /tasks/{task_id} -> update only the fields sent, 404 ifunknown
 @router.patch("/{task_id}", response_model=Task)
 def patch_task(task_id: TaskId, payload: TaskUpdate) -> Task:
     task = _get_or_404(task_id)
@@ -49,7 +48,6 @@ def patch_task(task_id: TaskId, payload: TaskUpdate) -> Task:
     _tasks[task_id] = updated_task
     return updated_task
 
-# TODO 2: DELETE /tasks/{task_id} -> status 204, 404 if unknown
 @router.delete("/{task_id}", status_code=204)
 def delete_task(task_id: TaskId) -> None:
     _get_or_404(task_id)
