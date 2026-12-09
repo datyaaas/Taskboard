@@ -1,5 +1,7 @@
 # TaskBoard v0.1
 
+![CI](https://github.com/datyaaas/Taskboard/actions/workflows/ci.yml/badge.svg)
+
 ## Purpose
 
 TaskBoard is a lightweight CRUD REST API built with FastAPI to create, list, read, update and delete tasks. It is the starting point of the DevSecOps CI/CD pipeline built in the next sessions.
