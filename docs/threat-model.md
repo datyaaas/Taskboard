@@ -41,7 +41,7 @@ flowchart LR
 | F7 | GitHub repository -> GitHub Actions CI runner | Workflow definition, commit metadata, and checked-out source | No: within delivery chain |
 | F8 | GitHub Actions CI runner -> TaskBoard API | Deployment artifact and runtime configuration | Yes: delivery chain to runtime |
 
-**Scope note:** This diagram follows the lab's target deployment, which includes a database, centralized logs, and a deployment path. In the current repository, tasks are still stored in memory, the API does not send logs to a central service, and `.github/workflows/ci.yml` runs linting and tests but has no deployment job. F3-F5 describe the target runtime flows; F8 is shown as a dashed target flow because deployment is not configured in the current workflow.
+**Student A — step 3:** This diagram follows the lab's target deployment, which includes a database, centralized logs, and a deployment path. In the current repository, tasks are still stored in memory, the API does not send logs to a central service, and `.github/workflows/ci.yml` runs linting and tests but has no deployment job. F3-F5 describe the target runtime flows; F8 is shown as a dashed target flow because deployment is not configured in the current workflow.
 
 ## 2. Threats
 
@@ -77,9 +77,9 @@ STRIDE coverage: S (T1, T6), T (T8, T11, T13, T14), R (T5), I (T2, T7, T10, T15)
 
 | Question | Answer |
 | --- | --- |
-| Does the diagram still match the code on `main`, now that the API needs a key? | Yes, after this PR: F1 now carries the `X-API-Key` header, and `/health` stays public outside the protected `/tasks` router. The database, central logs and deployment flow (F3 to F5, F8) are still target elements, as stated in the scope note. |
+| Does the diagram match the code after this PR is merged? | Student A — step 3 and Student B — step 4: After the merge, F1 carries the `X-API-Key` header on `/tasks`, and `/health` stays public. The database, central logs, and deployment flow are still planned. |
 | Did we cover every STRIDE letter, and every element of the diagram at least once? | Yes. All six letters appear (S: T1, T6; T: T8, T11, T13, T14; R: T5; I: T2, T7, T10, T15; D: T3, T9; E: T4, T12). Every element has at least one threat: API client (T1), TaskBoard API (T3, T4), Tasks database (T14), Central logs (T5, T10), Developer (T6), GitHub repository (T7, T11), CI runner (T8, T12), and the boundary flows F1, F2 and F8. |
 | Is every threat with a risk of 6 or more mitigated, planned, or explicitly accepted with a reason? | Yes. T1 is mitigated by SR-1 (done) and T2 is mitigated for anonymous callers by SR-1, with SR-2 planned. T3, T4 and T5 are planned as SR-3, SR-4 and SR-5. T6, T7 and T8 are mitigated by protected `main`, required review, `.gitignore` and placeholder-only `.env.example`, and the hardened workflow. No risk of 6 or more is accepted. |
 | Is at least one mitigation now verified by a test that runs in CI? | Yes. SR-1 is verified by the 5 tests of `tests/test_auth.py`, run on every pull request. The temporary fail-open commit in PR #9 turned the pipeline red (`assert 200 == 503`), which proves the gate. |
 | What would make us update this model? | 1. Adding user accounts and task owners (SR-2 and SR-4, threats T2 and T4). 2. Adding a real database or a deployment step to the pipeline (session 5), which turns F3 to F5 and F8 from target into real flows (T13, T14). |
-| Which threat did your partner find that you had missed? | Yassir's diagram added the central log store and the deployment flow F8, which led to T5 and T10 (repudiation and key leakage in logs) and T13. Khadija's STRIDE pass added delivery-chain threats on the pipeline itself: a moved action tag (T11) and a write-capable `GITHUB_TOKEN` (T12). |
+| Which threat did your partner find that you had missed? | Student A — step 3: the diagram added the central log store and deployment flow F8, which led to T5, T10, and T13. Student B — step 2: the threat review added pipeline risks for a moved action tag (T11) and a write-capable `GITHUB_TOKEN` (T12). |
