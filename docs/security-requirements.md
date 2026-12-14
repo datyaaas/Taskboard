@@ -10,7 +10,7 @@ Requirement: The server reads its key from the `TASKBOARD_API_KEY` environment v
 
 ASVS 5.0: V6 Authentication
 
-Verified by: not yet (planned for Step 4, using `tests/test_auth.py`)
+Verified by: `tests/test_auth.py` (5 tests, run in CI on every pull request)
 
 Abuse story: As an anonymous caller, I send `GET /tasks` without a key so I can read the tasks. Expected result: 401 and no task data.
 

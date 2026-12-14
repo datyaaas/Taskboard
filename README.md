@@ -24,7 +24,7 @@ pip install -r requirements.txt
 ## Run
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --env-file .env
 ```
 
 The API is then available at http://127.0.0.1:8000 and the interactive documentation (Swagger UI) at http://127.0.0.1:8000/docs.
@@ -55,6 +55,10 @@ cp .env.example .env
 ```
 
 Never commit `.env`: it is ignored by `.gitignore`. `.env.example` must only contain placeholder values, never a real secret.
+
+## Authentication
+
+Every `/tasks` request needs the header `X-API-Key`, whose value must match the server's `TASKBOARD_API_KEY` environment variable: a missing or wrong key returns 401, and a server started without `TASKBOARD_API_KEY` refuses every `/tasks` request with 503 (fail closed). `GET /health` stays public.
 
 ## Project structure
 

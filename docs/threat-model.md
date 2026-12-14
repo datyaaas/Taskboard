@@ -20,7 +20,7 @@ flowchart LR
     runner(["GitHub Actions CI runner"])
   end
 
-  client -->|"F1 HTTPS JSON request"| api
+  client -->|"F1 HTTPS JSON request + X-API-Key header"| api
   api -->|"F2 HTTPS JSON response"| client
   api -->|"F3 SQL queries and task writes"| db
   db -->|"F4 task records"| api
@@ -32,7 +32,7 @@ flowchart LR
 
 | Flow | From -> To | What moves | Crosses a trust boundary? |
 | --- | --- | --- | --- |
-| F1 | API client -> TaskBoard API | HTTPS JSON task requests and path parameters | Yes: Internet to runtime |
+| F1 | API client -> TaskBoard API | HTTPS JSON task requests, path parameters and the `X-API-Key` header (required on `/tasks` since PR #9; `/health` stays public) | Yes: Internet to runtime |
 | F2 | TaskBoard API -> API client | HTTPS status codes, task data, and error responses | Yes: runtime to Internet |
 | F3 | TaskBoard API -> Tasks database | SQL queries and task create, update, or delete operations | No: within runtime |
 | F4 | Tasks database -> TaskBoard API | Task records returned by database queries | No: within runtime |
@@ -49,7 +49,7 @@ Scores: L = likelihood, I = impact (1 to 3), Risk = L × I. Sorted by risk, high
 
 | ID | Element | STRIDE | Threat | L | I | Risk | Response |
 |----|---------|--------|--------|---|---|------|----------|
-| T1 | F1 API client → TaskBoard API | S | Anyone on the Internet can call every `/tasks` endpoint as if they were a legitimate user: there is no authentication. | 3 | 3 | 9 | Mitigate: SR-1 |
+| T1 | F1 API client → TaskBoard API | S | Anyone on the Internet can call every `/tasks` endpoint as if they were a legitimate user: there is no authentication. | 3 | 3 | 9 | Mitigate: SR-1 (implemented in PR #9, verified by `tests/test_auth.py`) |
 | T2 | F2 TaskBoard API → API client | I | An anonymous caller sends `GET /tasks` and reads the title and description of every task of every user. | 3 | 3 | 9 | Mitigate: SR-1 for anonymous access; SR-2 for per-user filtering once accounts exist |
 | T3 | TaskBoard API | D | An attacker scripts thousands of `POST /tasks`; the store grows without limit until the API becomes slow or runs out of memory (no rate limit, no quota). | 3 | 2 | 6 | Mitigate: SR-3 |
 | T4 | TaskBoard API | E | Every caller holding the API key can update or delete any task, including tasks created by someone else: there is no per-task ownership check (OWASP API1:2023, broken object level authorization). | 2 | 3 | 6 | Mitigate: SR-4 |
@@ -72,3 +72,14 @@ STRIDE coverage: S (T1, T6), T (T8, T11, T13, T14), R (T5), I (T2, T7, T10, T15)
 - **T13 (risk 3):** there is no deployment job in the pipeline yet, so the deployment step cannot be tampered with today. To review when a deployment step is added (session 5).
 - **T14 (risk 3):** tasks are still stored in memory and no database exists yet. To review when the database is introduced, with a least-privilege database user and credentials in the secrets store.
 - **T15 (risk 2):** FastAPI's default 422 response only lists the failed validation rules and no stack trace is returned. To review if custom exception handlers are added, or during the "safe errors" bonus task.
+
+## 4. Review
+
+| Question | Answer |
+| --- | --- |
+| Does the diagram still match the code on `main`, now that the API needs a key? | Yes, after this PR: F1 now carries the `X-API-Key` header, and `/health` stays public outside the protected `/tasks` router. The database, central logs and deployment flow (F3 to F5, F8) are still target elements, as stated in the scope note. |
+| Did we cover every STRIDE letter, and every element of the diagram at least once? | Yes. All six letters appear (S: T1, T6; T: T8, T11, T13, T14; R: T5; I: T2, T7, T10, T15; D: T3, T9; E: T4, T12). Every element has at least one threat: API client (T1), TaskBoard API (T3, T4), Tasks database (T14), Central logs (T5, T10), Developer (T6), GitHub repository (T7, T11), CI runner (T8, T12), and the boundary flows F1, F2 and F8. |
+| Is every threat with a risk of 6 or more mitigated, planned, or explicitly accepted with a reason? | Yes. T1 is mitigated by SR-1 (done) and T2 is mitigated for anonymous callers by SR-1, with SR-2 planned. T3, T4 and T5 are planned as SR-3, SR-4 and SR-5. T6, T7 and T8 are mitigated by protected `main`, required review, `.gitignore` and placeholder-only `.env.example`, and the hardened workflow. No risk of 6 or more is accepted. |
+| Is at least one mitigation now verified by a test that runs in CI? | Yes. SR-1 is verified by the 5 tests of `tests/test_auth.py`, run on every pull request. The temporary fail-open commit in PR #9 turned the pipeline red (`assert 200 == 503`), which proves the gate. |
+| What would make us update this model? | 1. Adding user accounts and task owners (SR-2 and SR-4, threats T2 and T4). 2. Adding a real database or a deployment step to the pipeline (session 5), which turns F3 to F5 and F8 from target into real flows (T13, T14). |
+| Which threat did your partner find that you had missed? | Yassir's diagram added the central log store and the deployment flow F8, which led to T5 and T10 (repudiation and key leakage in logs) and T13. Khadija's STRIDE pass added delivery-chain threats on the pipeline itself: a moved action tag (T11) and a write-capable `GITHUB_TOKEN` (T12). |
