@@ -45,8 +45,30 @@ flowchart LR
 
 ## 2. Threats
 
-_To be completed in Step 2._
+Scores: L = likelihood, I = impact (1 to 3), Risk = L × I. Sorted by risk, highest first.
+
+| ID | Element | STRIDE | Threat | L | I | Risk | Response |
+|----|---------|--------|--------|---|---|------|----------|
+| T1 | F1 API client → TaskBoard API | S | Anyone on the Internet can call every `/tasks` endpoint as if they were a legitimate user: there is no authentication. | 3 | 3 | 9 | Mitigate: API key on `/tasks` (Step 4) |
+| T2 | F2 TaskBoard API → API client | I | An anonymous caller sends `GET /tasks` and reads the title and description of every task of every user. | 3 | 3 | 9 | Mitigate: API key on `/tasks` (Step 4), then per-user filtering once accounts exist |
+| T3 | TaskBoard API | D | An attacker scripts thousands of `POST /tasks`; the store grows without limit until the API becomes slow or runs out of memory (no rate limit, no quota). | 3 | 2 | 6 | Mitigate: rate limit per API key and a maximum number of tasks |
+| T4 | TaskBoard API | E | Every caller holding the API key can update or delete any task, including tasks created by someone else: there is no per-task ownership check (OWASP API1:2023, broken object level authorization). | 2 | 3 | 6 | Mitigate (planned): owner field and ownership check when user accounts are added |
+| T5 | Central application logs | R | A caller deletes a task and nobody can prove who did it or when: the API writes no audit log line on `DELETE /tasks/{id}`. | 3 | 2 | 6 | Mitigate: one audit log line per delete (task id, time, caller), never the key |
+| T6 | Developer (F6) | S | An attacker who steals a developer's GitHub password or token pushes a branch and opens a pull request in that developer's name. | 2 | 3 | 6 | Mitigate: 2FA on both GitHub accounts; `main` protected by 1 approval and 4 required checks |
+| T7 | GitHub repository | I | A developer commits a real API key or database password (for example a filled `.env`); the repository is public, so the secret is readable by anyone and stays in Git history. | 2 | 3 | 6 | Mitigate: `.env` in `.gitignore`, placeholders only in `.env.example`, secrets in the GitHub secrets store, secret scanning |
+| T8 | GitHub Actions CI runner (F7) | T | A pull request edits `.github/workflows/ci.yml` to run arbitrary commands on the runner, for example to skip the tests or exfiltrate data. | 2 | 3 | 6 | Mitigate: workflow changes go through a reviewed PR; `permissions: contents: read`, `persist-credentials: false`, timeouts |
+| T9 | F1 API client → TaskBoard API | D | A client sends a 10 MB JSON body; the API reads and parses it entirely before validation rejects the title, so a few parallel requests exhaust memory. | 2 | 2 | 4 | Transfer: request body size limit at the reverse proxy / hosting platform of the target deployment |
+| T10 | Central application logs | I | Request headers, including `X-API-Key`, are written to the logs, so anyone with log access can reuse the key. | 2 | 2 | 4 | Mitigate: never log the `X-API-Key` header or its value |
+| T11 | GitHub repository → CI runner (F7) | T | The maintainer of a third-party action (or an attacker who compromised it) moves the `v6` tag to malicious code, which then runs in our pipeline without any change to `ci.yml`. | 1 | 3 | 3 | Mitigate: every action pinned by full commit SHA (session 2) |
+| T12 | GitHub Actions CI runner | E | A job uses the default `GITHUB_TOKEN` with write access to push code to the repository from the pipeline. | 1 | 3 | 3 | Mitigate: `permissions: contents: read` at workflow level (session 2) |
+| T13 | F8 CI runner → TaskBoard API | T | An attacker who controls the deployment step replaces the deployed artifact or its runtime configuration. | 1 | 3 | 3 | Accept (see section 3) |
+| T14 | Tasks database (F3) | T | With leaked `DATABASE_URL` credentials, an attacker writes tasks directly in the database, bypassing the API validation. | 1 | 3 | 3 | Accept (see section 3) |
+| T15 | F2 TaskBoard API → API client | I | A malformed request returns an error that reveals internal details (field names, stack trace). | 2 | 1 | 2 | Accept (see section 3) |
+
+STRIDE coverage: S (T1, T6), T (T8, T11, T13, T14), R (T5), I (T2, T7, T10, T15), D (T3, T9), E (T4, T12). Delivery chain: T6, T7, T8, T11, T12, T13.
 
 ## 3. Accepted risks
 
-_To be completed in a later step._
+- **T13 (risk 3):** there is no deployment job in the pipeline yet, so the deployment step cannot be tampered with today. To review when a deployment step is added (session 5).
+- **T14 (risk 3):** tasks are still stored in memory and no database exists yet. To review when the database is introduced, with a least-privilege database user and credentials in the secrets store.
+- **T15 (risk 2):** FastAPI's default 422 response only lists the failed validation rules and no stack trace is returned. To review if custom exception handlers are added, or during the "safe errors" bonus task.
