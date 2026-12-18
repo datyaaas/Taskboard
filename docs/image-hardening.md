@@ -11,10 +11,8 @@
 | Hadolint warnings | Step 2 - Student B | |
 | Trivy config findings (HIGH, CRITICAL) | Step 2 - Student B | |
 
-## Questions
+/app contains .coverage, .env.example, .git/, .github/, .gitignore, .gitleaks.toml, .gitleaksignore, .pytest_cache/, .ruff_cache/, .venv/, Dockerfile, README.md, app/, docs/, requirements.txt, and tests/. .git and .venv are there; .env is not. .git keeps old commits, so deleted secrets can remain. A real .env could expose secrets. .venv, tests, docs, caches, and CI files make the image bigger and are not needed to run the API.
 
-1. `/app` contains `.coverage`, `.env.example`, `.git/`, `.github/`, `.gitignore`, `.gitleaks.toml`, `.gitleaksignore`, `.pytest_cache/`, `.ruff_cache/`, `.venv/`, `Dockerfile`, `README.md`, `app/`, `docs/`, `requirements.txt`, and `tests/`. `.git` and `.venv` are present; `.env` is absent. `.git` retains history where deleted secrets can remain. A copied `.env` could expose local settings or secrets. `.venv`, test and lint tools, caches, docs, and tests are not needed to run the API and make the image larger.
+Run docker inspect taskboard:naive --format '{{json .Config.Env}}' to see TASKBOARD_API_KEY=dev-key-not-for-prod. docker history --no-trunc taskboard:naive shows it too. Session 4, T7 in docs/threat-model.md, says a deleted secret can stay in Git history. Revoke or rotate a real exposed key.
 
-2. The image config exposes the key with `docker inspect taskboard:naive --format '{{json .Config.Env}}'`. `docker history --no-trunc taskboard:naive` also shows the ENV layer. Session 4 records in `docs/threat-model.md` (T7) that a committed secret stays in Git history after it is deleted from the current files. A real exposed key must be revoked or rotated.
-
-3. If an attacker gets code execution, root can read or change root-owned files in the container, change permissions, and install or replace software. An unprivileged user cannot make those root-only changes. Container root does not automatically mean root on the host.
+Root can read, change, or delete files in the container, change permissions, and install programs. A normal user cannot do those things. Container root does not automatically mean root on the host.
