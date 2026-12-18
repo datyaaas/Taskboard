@@ -1,0 +1,15 @@
+# gitleaks configuration for TaskBoard (see docs/scan-triage.md, Step 4).
+# Keep every default rule, and add one for our own token format:
+# the default generic-api-key rule skips values that contain "admin",
+# so it never reported the tb_admin_ token planted in the debug router.
+
+title = "TaskBoard gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "taskboard-admin-token"
+description = "TaskBoard admin token (tb_admin_ prefix)"
+regex = '''tb_admin_[A-Za-z0-9]{20,}'''
+keywords = ["tb_admin_"]
