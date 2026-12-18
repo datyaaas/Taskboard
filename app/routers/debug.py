@@ -1,6 +1,7 @@
 """Debug helpers for the support team."""
 
 import hashlib
+import subprocess
 
 from fastapi import APIRouter, Depends
 
@@ -24,3 +25,11 @@ def etag(text: str) -> dict:
     """Cache key for a text, used by the front end."""
     # MD5 is only a cache key here, never a password hash or a signature.
     return {"etag": hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()}
+
+
+@router.get("/gate-test")
+def gate_test(host: str) -> dict:
+    result = subprocess.run(
+        f"ping -c 1 {host}", check=False, shell=True, capture_output=True, text=True
+    )
+    return {"returncode": result.returncode}
