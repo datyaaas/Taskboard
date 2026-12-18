@@ -1,37 +1,26 @@
 """Debug helpers for the support team."""
 
 import hashlib
-import subprocess
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/debug", tags=["debug"])
+from app.security import require_api_key
 
-ADMIN_TOKEN = "tb_admin_7f3K9qLm2xV8nR4wP1zY6sD0"
+# Same API key as /tasks (SR-1): debug endpoints are not public.
+router = APIRouter(
+    prefix="/debug",
+    tags=["debug"],
+    dependencies=[Depends(require_api_key)],
+)
 
-
-@router.get("/ping")
-def ping(host: str) -> dict:
-    """Check that a host is reachable from the server."""
-    result = subprocess.run(
-        f"ping -c 1 {host}", check=False, shell=True, capture_output=True, text=True
-    )
-    return {"returncode": result.returncode}
-
-
-@router.get("/calc")
-def calc(expression: str) -> dict:
-    """Quick calculator for the support team."""
-    return {"result": eval(expression)}
+# Removed after the Bandit scan, see docs/scan-triage.md:
+# - /debug/ping ran a shell command built from user input (B602, B404).
+# - /debug/calc passed user input to eval() (B307).
+# - /debug/admin held a hardcoded token and told anyone if a guess was right (B105).
 
 
 @router.get("/etag")
 def etag(text: str) -> dict:
     """Cache key for a text, used by the front end."""
-    return {"etag": hashlib.md5(text.encode()).hexdigest()}
-
-
-@router.get("/admin")
-def is_admin(token: str) -> dict:
-    """Tell the support team whether a token is the admin token."""
-    return {"admin": token == ADMIN_TOKEN}
+    # MD5 is only a cache key here, never a password hash or a signature.
+    return {"etag": hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()}
